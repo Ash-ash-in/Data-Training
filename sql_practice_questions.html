@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SQL Practice — Superstore</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Fraunces:ital,wght@0,300;0,600;1,300&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f0e0c;
+    --surface: #1a1916;
+    --surface2: #242320;
+    --border: #2e2c28;
+    --text: #e8e4da;
+    --muted: #7a7669;
+    --accent: #c8a96e;
+    --accent2: #6e9e8a;
+    --accent3: #c47a5a;
+    --accent4: #7a8ec4;
+    --tag-bg: #2a2823;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px;
+    line-height: 1.7;
+    min-height: 100vh;
+  }
+
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 2.5rem 3rem 2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  header h1 {
+    font-family: 'Fraunces', serif;
+    font-weight: 600;
+    font-size: 2.4rem;
+    color: var(--accent);
+    letter-spacing: -0.5px;
+  }
+
+  header p {
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  .schema-bar {
+    display: flex;
+    gap: 1rem;
+    padding: 0.9rem 3rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .schema-bar span {
+    font-size: 11px;
+    color: var(--muted);
+    margin-right: 0.25rem;
+  }
+
+  .table-pill {
+    background: var(--tag-bg);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 2px 10px;
+    font-size: 11px;
+    color: var(--accent);
+    cursor: default;
+  }
+
+  .controls {
+    display: flex;
+    gap: 0.5rem;
+    padding: 1rem 3rem;
+    flex-wrap: wrap;
+    border-bottom: 1px solid var(--border);
+    align-items: center;
+  }
+
+  .filter-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 4px 14px;
+    border-radius: 3px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .filter-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .filter-btn.active { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+
+  .progress-wrap {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .progress-bar-outer {
+    width: 120px;
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .progress-bar-inner {
+    height: 100%;
+    background: var(--accent2);
+    border-radius: 2px;
+    transition: width 0.3s ease;
+  }
+
+  main {
+    padding: 2rem 3rem;
+    max-width: 960px;
+  }
+
+  .section-label {
+    font-family: 'Fraunces', serif;
+    font-style: italic;
+    font-weight: 300;
+    font-size: 1.1rem;
+    color: var(--muted);
+    margin: 2rem 0 1rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: baseline;
+    gap: 0.75rem;
+  }
+
+  .section-label .num-range {
+    font-family: 'IBM Plex Mono', monospace;
+    font-style: normal;
+    font-size: 10px;
+    color: var(--border);
+  }
+
+  .question-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    margin-bottom: 0.6rem;
+    overflow: hidden;
+    transition: border-color 0.15s;
+  }
+
+  .question-card:hover { border-color: #3e3b35; }
+  .question-card.done { border-left: 3px solid var(--accent2); }
+  .question-card.hidden { display: none; }
+
+  .q-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    padding: 0.85rem 1rem;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .q-num {
+    font-size: 10px;
+    color: var(--muted);
+    min-width: 26px;
+    padding-top: 2px;
+  }
+
+  .q-text {
+    flex: 1;
+    color: var(--text);
+    font-size: 12.5px;
+    line-height: 1.6;
+  }
+
+  .q-tags {
+    display: flex;
+    gap: 0.35rem;
+    flex-wrap: wrap;
+    margin-top: 0.35rem;
+  }
+
+  .tag {
+    font-size: 10px;
+    padding: 1px 7px;
+    border-radius: 2px;
+    border: 1px solid transparent;
+  }
+
+  .tag-dq    { background: #1e2220; color: var(--accent2); border-color: #2a3530; }
+  .tag-basic { background: #221e1a; color: var(--accent); border-color: #352e24; }
+  .tag-join  { background: #1e1e26; color: var(--accent4); border-color: #282838; }
+  .tag-agg   { background: #241e1e; color: var(--accent3); border-color: #382828; }
+  .tag-window{ background: #261e22; color: #c47a9e; border-color: #382830; }
+  .tag-adv   { background: #201e26; color: #9e7ac4; border-color: #302838; }
+
+  .q-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.4rem;
+    min-width: 80px;
+  }
+
+  .diff-dot {
+    display: flex;
+    gap: 3px;
+    padding-top: 3px;
+  }
+
+  .dot {
+    width: 5px; height: 5px;
+    border-radius: 50%;
+    background: var(--border);
+  }
+
+  .dot.lit { background: var(--accent); }
+  .dot.lit.med { background: var(--accent3); }
+  .dot.lit.hard { background: #c47a9e; }
+
+  .done-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    width: 22px; height: 22px;
+    border-radius: 3px;
+    font-size: 12px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.15s;
+    font-family: 'IBM Plex Mono', monospace;
+    flex-shrink: 0;
+  }
+  .done-btn:hover { border-color: var(--accent2); color: var(--accent2); }
+  .done-btn.checked { background: var(--accent2); border-color: var(--accent2); color: var(--bg); }
+
+  .q-detail {
+    border-top: 1px solid var(--border);
+    padding: 0.85rem 1rem 0.85rem 2.85rem;
+    background: var(--bg);
+    display: none;
+  }
+
+  .q-detail.open { display: block; }
+
+  .hint-label {
+    font-size: 10px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 0.4rem;
+  }
+
+  .hint-text {
+    color: #7a9e8a;
+    font-size: 12px;
+    line-height: 1.6;
+  }
+
+  .tables-used {
+    margin-top: 0.65rem;
+    display: flex;
+    gap: 0.35rem;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .tables-used span {
+    font-size: 10px;
+    color: var(--muted);
+  }
+
+  .tbl-tag {
+    font-size: 10px;
+    background: var(--tag-bg);
+    border: 1px solid var(--border);
+    color: var(--accent);
+    padding: 1px 8px;
+    border-radius: 2px;
+  }
+
+  @media (max-width: 640px) {
+    header, .controls, main { padding-left: 1.25rem; padding-right: 1.25rem; }
+    .schema-bar { padding-left: 1.25rem; padding-right: 1.25rem; }
+    header h1 { font-size: 1.7rem; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>SQL Practice — Superstore</h1>
+  <p>50 questions · data quality → window functions · mark complete as you go</p>
+</header>
+
+<div class="schema-bar">
+  <span>tables:</span>
+  <div class="table-pill">customers</div>
+  <div class="table-pill">orders</div>
+  <div class="table-pill">products</div>
+  <div class="table-pill">order_items</div>
+</div>
+
+<div class="controls">
+  <button class="filter-btn active" data-filter="all">all</button>
+  <button class="filter-btn" data-filter="dq">data quality</button>
+  <button class="filter-btn" data-filter="basic">basic</button>
+  <button class="filter-btn" data-filter="join">joins</button>
+  <button class="filter-btn" data-filter="agg">aggregation</button>
+  <button class="filter-btn" data-filter="window">window</button>
+  <button class="filter-btn" data-filter="adv">advanced</button>
+  <div class="progress-wrap">
+    <span id="progress-text">0 / 50</span>
+    <div class="progress-bar-outer"><div class="progress-bar-inner" id="progress-bar" style="width:0%"></div></div>
+  </div>
+</div>
+
+<main id="main"></main>
+
+<script>
+const questions = [
+  // ── DATA QUALITY (1–8) ──────────────────────────────────────────────────────
+  {
+    n:1, section:"Data quality checks", diff:1,
+    q:"Count the total number of rows in each of the four tables. Do the counts match your expectations?",
+    hint:"Use SELECT COUNT(*) FROM … for each table. customers: 793, orders: 5009, products: 1862, order_items: 9994.",
+    tables:["customers","orders","products","order_items"],
+    tags:["dq","basic"]
+  },
+  {
+    n:2, section:"Data quality checks", diff:1,
+    q:"Check for NULL values in every column of the customers table. Which columns, if any, contain NULLs?",
+    hint:"SELECT COUNT(*) - COUNT(column_name) AS nulls FROM customers for each column, or use a CASE WHEN column IS NULL THEN 1 END approach.",
+    tables:["customers"],
+    tags:["dq"]
+  },
+  {
+    n:3, section:"Data quality checks", diff:1,
+    q:"Verify that customer_id is truly unique in the customers table — no customer should appear more than once.",
+    hint:"GROUP BY customer_id HAVING COUNT(*) > 1 returns rows where the key is duplicated.",
+    tables:["customers"],
+    tags:["dq"]
+  },
+  {
+    n:4, section:"Data quality checks", diff:1,
+    q:"Check that every order_id in order_items has a matching record in orders (referential integrity).",
+    hint:"A LEFT JOIN from order_items to orders WHERE orders.order_id IS NULL reveals orphaned rows.",
+    tables:["orders","order_items"],
+    tags:["dq","join"]
+  },
+  {
+    n:5, section:"Data quality checks", diff:2,
+    q:"Check that every product_id in order_items exists in the products table.",
+    hint:"Same pattern as Q4 but joining order_items → products.",
+    tables:["products","order_items"],
+    tags:["dq","join"]
+  },
+  {
+    n:6, section:"Data quality checks", diff:2,
+    q:"Find any orders where ship_date is earlier than order_date — a data entry error.",
+    hint:"WHERE ship_date < order_date. Dates are stored as strings (DD/MM/YYYY); you may need to cast or use STR_TO_DATE() depending on your SQL dialect.",
+    tables:["orders"],
+    tags:["dq"]
+  },
+  {
+    n:7, section:"Data quality checks", diff:2,
+    q:"Identify any order_items rows where quantity ≤ 0 or sales ≤ 0, which would be suspicious.",
+    hint:"WHERE quantity <= 0 OR sales <= 0. Negative profit is valid (discounted heavily), but zero/negative quantity is not.",
+    tables:["order_items"],
+    tags:["dq"]
+  },
+  {
+    n:8, section:"Data quality checks", diff:2,
+    q:"Find customers who appear in the orders table but not in the customers table.",
+    hint:"LEFT JOIN customers → orders and check for NULLs on the right side, or use NOT IN / NOT EXISTS.",
+    tables:["customers","orders"],
+    tags:["dq","join"]
+  },
+
+  // ── BASIC SINGLE-TABLE (9–16) ──────────────────────────────────────────────
+  {
+    n:9, section:"Single-table basics", diff:1,
+    q:"How many distinct customer segments are there, and what are they?",
+    hint:"SELECT DISTINCT segment FROM customers.",
+    tables:["customers"],
+    tags:["basic"]
+  },
+  {
+    n:10, section:"Single-table basics", diff:1,
+    q:"List all unique ship modes available in the orders table.",
+    hint:"SELECT DISTINCT ship_mode FROM orders.",
+    tables:["orders"],
+    tags:["basic"]
+  },
+  {
+    n:11, section:"Single-table basics", diff:1,
+    q:"How many products are in each category?",
+    hint:"GROUP BY category with COUNT(*). There are 3 categories.",
+    tables:["products"],
+    tags:["basic","agg"]
+  },
+  {
+    n:12, section:"Single-table basics", diff:1,
+    q:"What is the total sales revenue across all order_items?",
+    hint:"SELECT SUM(sales) FROM order_items.",
+    tables:["order_items"],
+    tags:["basic","agg"]
+  },
+  {
+    n:13, section:"Single-table basics", diff:1,
+    q:"What is the total profit, and what is the overall profit margin (profit / sales)?",
+    hint:"SUM(profit) / SUM(sales) gives the aggregate margin. Avoid AVG(profit/sales) — that's not the same thing.",
+    tables:["order_items"],
+    tags:["basic","agg"]
+  },
+  {
+    n:14, section:"Single-table basics", diff:2,
+    q:"How many orders were placed each year? Order the results chronologically.",
+    hint:"Extract the year from order_date. Use YEAR() in MySQL, EXTRACT(YEAR FROM …) in Postgres, or strftime('%Y', …) in SQLite.",
+    tables:["orders"],
+    tags:["basic","agg"]
+  },
+  {
+    n:15, section:"Single-table basics", diff:2,
+    q:"Which sub-category has the highest number of distinct products?",
+    hint:"GROUP BY sub_category, COUNT(DISTINCT product_id), then ORDER BY … DESC LIMIT 1.",
+    tables:["products"],
+    tags:["basic","agg"]
+  },
+  {
+    n:16, section:"Single-table basics", diff:2,
+    q:"What is the average discount applied across all order_items? What is the maximum discount?",
+    hint:"AVG(discount) and MAX(discount). Discounts range from 0.0 to 0.8.",
+    tables:["order_items"],
+    tags:["basic","agg"]
+  },
+
+  // ── SIMPLE JOINS (17–24) ───────────────────────────────────────────────────
+  {
+    n:17, section:"Simple joins", diff:2,
+    q:"List each order along with the name of the customer who placed it.",
+    hint:"JOIN orders → customers on customer_id.",
+    tables:["customers","orders"],
+    tags:["join"]
+  },
+  {
+    n:18, section:"Simple joins", diff:2,
+    q:"For each order_item, show the product name and category alongside the sales amount.",
+    hint:"JOIN order_items → products on product_id.",
+    tables:["products","order_items"],
+    tags:["join"]
+  },
+  {
+    n:19, section:"Simple joins", diff:2,
+    q:"How many orders has each customer placed? Show customer_name and order_count, sorted descending.",
+    hint:"JOIN customers → orders, GROUP BY customer_id / customer_name, COUNT(order_id).",
+    tables:["customers","orders"],
+    tags:["join","agg"]
+  },
+  {
+    n:20, section:"Simple joins", diff:2,
+    q:"What is the total sales per product category? Join order_items to products.",
+    hint:"JOIN order_items → products, GROUP BY category, SUM(sales).",
+    tables:["products","order_items"],
+    tags:["join","agg"]
+  },
+  {
+    n:21, section:"Simple joins", diff:2,
+    q:"List all customers from the 'West' region and the number of orders they placed.",
+    hint:"Filter on customers.region = 'West', then join to orders.",
+    tables:["customers","orders"],
+    tags:["join","agg"]
+  },
+  {
+    n:22, section:"Simple joins", diff:3,
+    q:"Show each order's total sales value (sum of its line items) alongside the customer name and order date.",
+    hint:"Chain: order_items → orders → customers. GROUP BY order_id, customer_name, order_date.",
+    tables:["customers","orders","order_items"],
+    tags:["join","agg"]
+  },
+  {
+    n:23, section:"Simple joins", diff:3,
+    q:"Which customers have never placed an order? List their names.",
+    hint:"LEFT JOIN customers → orders WHERE orders.order_id IS NULL.",
+    tables:["customers","orders"],
+    tags:["join"]
+  },
+  {
+    n:24, section:"Simple joins", diff:3,
+    q:"List all products that have never been ordered.",
+    hint:"LEFT JOIN products → order_items WHERE order_items.product_id IS NULL.",
+    tables:["products","order_items"],
+    tags:["join"]
+  },
+
+  // ── AGGREGATION & GROUPING (25–32) ────────────────────────────────────────
+  {
+    n:25, section:"Aggregation & grouping", diff:3,
+    q:"Find the top 10 customers by total sales revenue. Show customer_name and total_sales.",
+    hint:"JOIN all four tables or just customers → orders → order_items. GROUP BY customer, ORDER BY SUM(sales) DESC LIMIT 10.",
+    tables:["customers","orders","order_items"],
+    tags:["join","agg"]
+  },
+  {
+    n:26, section:"Aggregation & grouping", diff:3,
+    q:"Which product sub-category generates the highest total profit?",
+    hint:"JOIN order_items → products, GROUP BY sub_category, ORDER BY SUM(profit) DESC LIMIT 1.",
+    tables:["products","order_items"],
+    tags:["join","agg"]
+  },
+  {
+    n:27, section:"Aggregation & grouping", diff:3,
+    q:"Calculate total sales and total profit by region. Which region is the most profitable?",
+    hint:"JOIN order_items → orders → customers, GROUP BY region.",
+    tables:["customers","orders","order_items"],
+    tags:["join","agg"]
+  },
+  {
+    n:28, section:"Aggregation & grouping", diff:3,
+    q:"How many distinct customers placed an order in each year?",
+    hint:"Extract year from order_date, GROUP BY year, COUNT(DISTINCT customer_id).",
+    tables:["orders"],
+    tags:["agg"]
+  },
+  {
+    n:29, section:"Aggregation & grouping", diff:3,
+    q:"Find every customer segment's average order value (total sales ÷ number of orders).",
+    hint:"Join all three tables, GROUP BY segment. Compute SUM(sales)/COUNT(DISTINCT order_id) — not AVG(sales).",
+    tables:["customers","orders","order_items"],
+    tags:["join","agg"]
+  },
+  {
+    n:30, section:"Aggregation & grouping", diff:3,
+    q:"Which ship mode is associated with the highest average profit per order_item?",
+    hint:"JOIN order_items → orders, GROUP BY ship_mode, AVG(profit).",
+    tables:["orders","order_items"],
+    tags:["join","agg"]
+  },
+  {
+    n:31, section:"Aggregation & grouping", diff:4,
+    q:"Find sub-categories where the total discount given exceeds 100 (sum of all discount values). How many line items contributed?",
+    hint:"GROUP BY sub_category HAVING SUM(discount) > 100. Join order_items → products for the sub_category column.",
+    tables:["products","order_items"],
+    tags:["join","agg"]
+  },
+  {
+    n:32, section:"Aggregation & grouping", diff:4,
+    q:"Show the month-over-month total sales for the year 2017 only.",
+    hint:"Filter order_date to 2017, GROUP BY month number, SUM(sales). Order by month.",
+    tables:["orders","order_items"],
+    tags:["join","agg"]
+  },
+
+  // ── SUBQUERIES & CTEs (33–40) ─────────────────────────────────────────────
+  {
+    n:33, section:"Subqueries & CTEs", diff:4,
+    q:"Using a subquery, find all customers whose total spend is above the average customer total spend.",
+    hint:"First compute per-customer totals in a subquery, then filter WHERE total > (SELECT AVG(total) FROM …).",
+    tables:["customers","orders","order_items"],
+    tags:["join","agg","adv"]
+  },
+  {
+    n:34, section:"Subqueries & CTEs", diff:4,
+    q:"Rewrite Q33 using a CTE instead of a subquery. The results should be identical.",
+    hint:"WITH customer_totals AS (…) SELECT … FROM customer_totals WHERE total > (SELECT AVG(total) FROM customer_totals).",
+    tables:["customers","orders","order_items"],
+    tags:["join","agg","adv"]
+  },
+  {
+    n:35, section:"Subqueries & CTEs", diff:4,
+    q:"For each product, find the order that contributed the highest single sales value for that product.",
+    hint:"Use a subquery or CTE to find MAX(sales) per product_id, then join back to get the order details.",
+    tables:["products","orders","order_items"],
+    tags:["join","agg","adv"]
+  },
+  {
+    n:36, section:"Subqueries & CTEs", diff:4,
+    q:"Find the top 3 best-selling products (by quantity) within each category.",
+    hint:"Use a CTE to rank products by SUM(quantity) within each category, then filter WHERE rank <= 3.",
+    tables:["products","order_items"],
+    tags:["join","agg","adv","window"]
+  },
+  {
+    n:37, section:"Subqueries & CTEs", diff:4,
+    q:"Identify customers who have placed orders in every calendar year present in the dataset.",
+    hint:"COUNT(DISTINCT year) per customer should equal (SELECT COUNT(DISTINCT year) FROM orders). Use a CTE.",
+    tables:["customers","orders"],
+    tags:["join","agg","adv"]
+  },
+  {
+    n:38, section:"Subqueries & CTEs", diff:4,
+    q:"Find products that have been ordered alongside the product 'Staple envelope' in the same order.",
+    hint:"Find all order_ids containing that product, then find all other product_ids within those same orders.",
+    tables:["products","order_items"],
+    tags:["join","adv"]
+  },
+  {
+    n:39, section:"Subqueries & CTEs", diff:5,
+    q:"Using a CTE, calculate each customer's share (%) of total company revenue, sorted descending.",
+    hint:"CTE1: total revenue. CTE2: per-customer revenue. Final: JOIN and compute (customer_rev / total_rev) * 100.",
+    tables:["customers","orders","order_items"],
+    tags:["join","agg","adv"]
+  },
+  {
+    n:40, section:"Subqueries & CTEs", diff:5,
+    q:"Find all pairs of customers who live in the same city and state.",
+    hint:"Self-join customers on city and state WHERE c1.customer_id < c2.customer_id to avoid duplicates.",
+    tables:["customers"],
+    tags:["join","adv"]
+  },
+
+  // ── WINDOW FUNCTIONS (41–50) ──────────────────────────────────────────────
+  {
+    n:41, section:"Window functions", diff:4,
+    q:"Rank customers by their total sales revenue using RANK(). Show ties correctly.",
+    hint:"SUM(sales) per customer in a CTE, then RANK() OVER (ORDER BY total_sales DESC).",
+    tables:["customers","orders","order_items"],
+    tags:["join","agg","window"]
+  },
+  {
+    n:42, section:"Window functions", diff:4,
+    q:"For each order_item, show the sales amount and the running total of sales ordered by row_id.",
+    hint:"SUM(sales) OVER (ORDER BY row_id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW).",
+    tables:["order_items"],
+    tags:["window"]
+  },
+  {
+    n:43, section:"Window functions", diff:4,
+    q:"Calculate each order_item's sales as a percentage of its order's total sales.",
+    hint:"sales / SUM(sales) OVER (PARTITION BY order_id) * 100.",
+    tables:["order_items"],
+    tags:["window"]
+  },
+  {
+    n:44, section:"Window functions", diff:4,
+    q:"For each customer, show each order's date and the date of their previous order using LAG().",
+    hint:"LAG(order_date) OVER (PARTITION BY customer_id ORDER BY order_date).",
+    tables:["customers","orders"],
+    tags:["join","window"]
+  },
+  {
+    n:45, section:"Window functions", diff:4,
+    q:"Calculate the number of days between each customer's consecutive orders (their order gap).",
+    hint:"Build on Q44: DATEDIFF(order_date, LAG(order_date) OVER (PARTITION BY customer_id ORDER BY order_date)).",
+    tables:["customers","orders"],
+    tags:["join","window"]
+  },
+  {
+    n:46, section:"Window functions", diff:5,
+    q:"For each month, compute the 3-month rolling average of total sales.",
+    hint:"First aggregate to monthly totals in a CTE, then AVG(monthly_sales) OVER (ORDER BY month_num ROWS BETWEEN 2 PRECEDING AND CURRENT ROW).",
+    tables:["orders","order_items"],
+    tags:["join","agg","window"]
+  },
+  {
+    n:47, section:"Window functions", diff:5,
+    q:"Assign a dense rank to products within each sub-category based on total profit. Show the top-ranked product per sub-category.",
+    hint:"DENSE_RANK() OVER (PARTITION BY sub_category ORDER BY SUM(profit) DESC) in a CTE, then filter WHERE rnk = 1.",
+    tables:["products","order_items"],
+    tags:["join","agg","window"]
+  },
+  {
+    n:48, section:"Window functions", diff:5,
+    q:"For each customer, classify their orders as 'first', 'middle', or 'last' based on order date using ROW_NUMBER() and COUNT().",
+    hint:"ROW_NUMBER() and COUNT(*) OVER (PARTITION BY customer_id) let you identify first (rn=1) and last (rn=total) orders.",
+    tables:["customers","orders"],
+    tags:["join","window","adv"]
+  },
+  {
+    n:49, section:"Window functions", diff:5,
+    q:"Compute the cumulative revenue contribution of products, ordered from highest to lowest revenue. At what product does cumulative revenue first exceed 50% of total revenue?",
+    hint:"Use SUM(sales) OVER (ORDER BY product_total DESC) / total_sales. Filter WHERE cumulative_pct >= 0.5 and take the first row (LIMIT 1 or QUALIFY ROW_NUMBER()=1).",
+    tables:["products","order_items"],
+    tags:["join","agg","window","adv"]
+  },
+  {
+    n:50, section:"Window functions", diff:5,
+    q:"For each region, identify the customer who had the single highest-value order in each quarter of 2017. Use window functions — no subqueries.",
+    hint:"Combine RANK() OVER (PARTITION BY region, quarter ORDER BY order_total DESC) with date extraction. Filter rn=1.",
+    tables:["customers","orders","order_items"],
+    tags:["join","agg","window","adv"]
+  },
+];
+
+const TAG_META = {
+  dq:     { label:"data quality", cls:"tag-dq" },
+  basic:  { label:"basic",        cls:"tag-basic" },
+  join:   { label:"join",         cls:"tag-join" },
+  agg:    { label:"aggregation",  cls:"tag-agg" },
+  window: { label:"window fn",    cls:"tag-window" },
+  adv:    { label:"advanced",     cls:"tag-adv" },
+};
+
+const DOT_COLORS = { 1:"", 2:"", 3:"med", 4:"hard", 5:"hard" };
+
+let done = new Set(JSON.parse(localStorage.getItem('sq_done') || '[]'));
+
+function saveDone() { localStorage.setItem('sq_done', JSON.stringify([...done])); }
+
+function updateProgress() {
+  const total = questions.length;
+  const n = done.size;
+  document.getElementById('progress-text').textContent = `${n} / ${total}`;
+  document.getElementById('progress-bar').style.width = `${(n/total)*100}%`;
+}
+
+function buildCard(q) {
+  const card = document.createElement('div');
+  card.className = 'question-card' + (done.has(q.n) ? ' done' : '');
+  card.dataset.n = q.n;
+  card.dataset.tags = q.tags.join(' ');
+
+  const dotClass = DOT_COLORS[q.diff];
+  const dots = Array.from({length:5}, (_,i) => {
+    const lit = i < q.diff ? ' lit' + (dotClass ? ' '+dotClass : '') : '';
+    return `<div class="dot${lit}"></div>`;
+  }).join('');
+
+  const tagsHtml = q.tags.map(t => {
+    const m = TAG_META[t];
+    return `<span class="tag ${m.cls}">${m.label}</span>`;
+  }).join('');
+
+  const tablesHtml = q.tables.map(t => `<div class="tbl-tag">${t}</div>`).join('');
+
+  card.innerHTML = `
+    <div class="q-header">
+      <div class="q-num">${String(q.n).padStart(2,'0')}</div>
+      <div class="q-text">
+        ${q.q}
+        <div class="q-tags">${tagsHtml}</div>
+      </div>
+      <div class="q-right">
+        <div class="diff-dot">${dots}</div>
+        <button class="done-btn${done.has(q.n) ? ' checked' : ''}" data-n="${q.n}" title="mark complete">✓</button>
+      </div>
+    </div>
+    <div class="q-detail">
+      <div class="hint-label">hint</div>
+      <div class="hint-text">${q.hint}</div>
+      <div class="tables-used">
+        <span>tables:</span>${tablesHtml}
+      </div>
+    </div>
+  `;
+
+  card.querySelector('.q-header').addEventListener('click', (e) => {
+    if (e.target.classList.contains('done-btn')) return;
+    const detail = card.querySelector('.q-detail');
+    detail.classList.toggle('open');
+  });
+
+  card.querySelector('.done-btn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    const n = parseInt(e.currentTarget.dataset.n);
+    if (done.has(n)) {
+      done.delete(n);
+      card.classList.remove('done');
+      e.currentTarget.classList.remove('checked');
+    } else {
+      done.add(n);
+      card.classList.add('done');
+      e.currentTarget.classList.add('checked');
+    }
+    saveDone();
+    updateProgress();
+  });
+
+  return card;
+}
+
+function render() {
+  const main = document.getElementById('main');
+  main.innerHTML = '';
+
+  let currentSection = '';
+  let sectionRange = {};
+  questions.forEach(q => {
+    if (!sectionRange[q.section]) sectionRange[q.section] = { min: q.n, max: q.n };
+    sectionRange[q.section].max = q.n;
+  });
+
+  questions.forEach(q => {
+    if (q.section !== currentSection) {
+      currentSection = q.section;
+      const r = sectionRange[q.section];
+      const label = document.createElement('div');
+      label.className = 'section-label';
+      label.innerHTML = `${q.section} <span class="num-range">${r.min}–${r.max}</span>`;
+      main.appendChild(label);
+    }
+    main.appendChild(buildCard(q));
+  });
+}
+
+// Filter
+document.querySelectorAll('.filter-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const f = btn.dataset.filter;
+    document.querySelectorAll('.question-card').forEach(card => {
+      if (f === 'all') {
+        card.classList.remove('hidden');
+      } else {
+        const tags = card.dataset.tags.split(' ');
+        card.classList.toggle('hidden', !tags.includes(f));
+      }
+    });
+  });
+});
+
+render();
+updateProgress();
+</script>
+</body>
+</html>
